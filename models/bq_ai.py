@@ -332,27 +332,33 @@ class BqAiChapter(models.Model):
 
     # ------------------------------------------------------------------ rédaction
     @api.model
-    def _client(self):
+    def _client(self, timeout=API_TIMEOUT, retries=API_RETRIES):
         import anthropic  # noqa: PLC0415 — dépendance déclarée au manifeste
-        return anthropic.Anthropic(api_key=self._api_key(), timeout=API_TIMEOUT, max_retries=API_RETRIES)
+        return anthropic.Anthropic(api_key=self._api_key(), timeout=timeout, max_retries=retries)
 
     @api.model
-    def _call_claude(self, system, message, schema, effort):
+    def _call_claude(self, system, message, schema, effort, model=None, max_tokens=16000, timeout=None):
         """Un appel à Claude ; renvoie (données JSON, jetons entrée, jetons sortie, modèle).
 
+        ``model`` : vide = celui des réglages (rédaction des chapitres) ;
+        ``timeout`` : appel court DANS la requête du téléphone (un seul essai).
         Isolé pour être remplacé dans les tests (aucun appel réel, aucun coût).
         """
         import anthropic  # noqa: PLC0415
-        model = self._param('ai_model') or DEFAULT_MODEL
+        model = model or self._param('ai_model') or DEFAULT_MODEL
+        # Repli serveur en cas de refus des filtres de sécurité : pas offert pour Haiku
+        # (« default » n'y change rien, une liste de modèles y est refusée).
+        fallback = {} if model.startswith('claude-haiku') else {
+            'betas': ['server-side-fallback-2026-07-01'], 'fallbacks': 'default'}
+        client = self._client(timeout, 0) if timeout else self._client()
         try:
-            response = self._client().beta.messages.create(
+            response = client.beta.messages.create(
                 model=model,
-                max_tokens=16000,
+                max_tokens=max_tokens,
                 system=system,
-                betas=['server-side-fallback-2026-07-01'],
-                fallbacks='default',
                 output_config={'effort': effort, 'format': {'type': 'json_schema', 'schema': schema}},
                 messages=[{'role': 'user', 'content': message}],
+                **fallback,
             )
         except (anthropic.RateLimitError, anthropic.APITimeoutError, anthropic.APIConnectionError,
                 anthropic.InternalServerError) as e:

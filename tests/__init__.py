@@ -5,3 +5,4 @@ from . import test_questions
 from . import test_game
 from . import test_api
 from . import test_ai
+from . import test_ai_tone

@@ -365,6 +365,115 @@
         <field name="view_mode">list</field>
     </record>
 
+    <!-- ============================== Ton des passages (partage d'un verset en image) -->
+    <record id="bq_ai_tone_view_list" model="ir.ui.view">
+        <field name="name">bq.ai.tone.list</field>
+        <field name="model">bq.ai.tone</field>
+        <field name="arch" type="xml">
+            <list decoration-info="overridden">
+                <field name="ref_label"/>
+                <field name="code" optional="hide"/>
+                <field name="tone" widget="badge"/>
+                <field name="overridden"/>
+                <field name="hits"/>
+                <field name="model" optional="hide"/>
+                <field name="cost" optional="show" sum="Total"/>
+                <field name="create_date" string="Classé le"/>
+            </list>
+        </field>
+    </record>
+    <record id="bq_ai_tone_view_form" model="ir.ui.view">
+        <field name="name">bq.ai.tone.form</field>
+        <field name="model">bq.ai.tone</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h2><field name="ref_label" invisible="not id"/></h2></div>
+                    <div class="alert alert-info" role="alert" invisible="not overridden">
+                        Ton choisi à la main : il est servi tel quel et ne sera jamais remplacé par l'IA.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code" readonly="id" placeholder="43:3:16-18"/>
+                            <field name="tone"/>
+                            <field name="overridden"/>
+                        </group>
+                        <group>
+                            <field name="hits"/>
+                            <field name="model"/>
+                            <field name="input_tokens"/>
+                            <field name="output_tokens"/>
+                            <field name="cost"/>
+                        </group>
+                    </group>
+                    <group string="Le texte" invisible="not id">
+                        <field name="text_fr"/>
+                        <field name="text_en"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="bq_ai_tone_view_search" model="ir.ui.view">
+        <field name="name">bq.ai.tone.search</field>
+        <field name="model">bq.ai.tone</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="tone"/>
+                <filter name="overridden" string="Corrigés à la main" domain="[('overridden', '=', True)]"/>
+                <filter name="by_ai" string="Classés par l'IA" domain="[('overridden', '=', False)]"/>
+                <group>
+                    <filter name="by_tone" string="Ton" context="{'group_by': 'tone'}"/>
+                    <filter name="by_book" string="Livre" context="{'group_by': 'book'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_bq_ai_tone" model="ir.actions.act_window">
+        <field name="name">Ton des passages</field>
+        <field name="res_model">bq.ai.tone</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Aucun passage classé pour l'instant</p>
+            <p>Quand un lecteur demande « Suggestion par l'IA » en partageant un verset, le ton du passage est
+               classé une fois, puis servi à tous. Ouvrez un passage pour corriger son ton : votre choix l'emporte.</p>
+        </field>
+    </record>
+
+    <record id="bq_ai_tone_request_view_list" model="ir.ui.view">
+        <field name="name">bq.ai.tone.request.list</field>
+        <field name="model">bq.ai.tone.request</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" decoration-muted="state == 'refused'" decoration-danger="state == 'failed'">
+                <field name="create_date"/>
+                <field name="device_id"/>
+                <field name="code"/>
+                <field name="tone_id"/>
+                <field name="state"/>
+                <field name="error"/>
+                <field name="model" optional="hide"/>
+                <field name="cost" optional="show" sum="Total"/>
+            </list>
+        </field>
+    </record>
+    <record id="bq_ai_tone_request_view_pivot" model="ir.ui.view">
+        <field name="name">bq.ai.tone.request.pivot</field>
+        <field name="model">bq.ai.tone.request</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="day" interval="month" type="row"/>
+                <field name="state" type="col"/>
+                <field name="cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="action_bq_ai_tone_request" model="ir.actions.act_window">
+        <field name="name">Suggestions de ton demandées</field>
+        <field name="res_model">bq.ai.tone.request</field>
+        <field name="view_mode">list,pivot</field>
+    </record>
+
     <!-- ============================== Réglages -->
     <record id="res_config_settings_view_form_ai" model="ir.ui.view">
         <field name="name">res.config.settings.view.form.inherit.quiz_biblique.ai</field>
@@ -391,7 +500,17 @@
                     <setting string="Retrait d'office" help="Nombre d'appareils qui signalent une question jamais relue avant qu'elle ne soit retirée.">
                         <field name="bq_ai_report_threshold"/>
                     </setting>
-                    <setting string="Suspendre la rédaction" help="Plus aucun chapitre n'est rédigé ; les chapitres déjà prêts restent servis.">
+                    <setting string="Ton d'un passage : quota" help="Suggestions de ton nouvelles qu'un appareil peut demander par jour (partage d'un verset en image). Un passage déjà classé ne compte pas.">
+                        <field name="bq_ai_tone_daily_quota"/>
+                    </setting>
+                    <setting string="Ton d'un passage : plafonds" help="Suggestions nouvelles par jour, depuis une même adresse puis pour tout le serveur.">
+                        <div class="row"><label for="bq_ai_tone_ip_daily_cap" class="col-lg-5"/><field name="bq_ai_tone_ip_daily_cap"/></div>
+                        <div class="row"><label for="bq_ai_tone_global_cap" class="col-lg-5"/><field name="bq_ai_tone_global_cap"/></div>
+                    </setting>
+                    <setting string="Ton d'un passage : modèle" help="Vide : claude-haiku-5-5.">
+                        <field name="bq_ai_tone_model" placeholder="claude-haiku-5-5"/>
+                    </setting>
+                    <setting string="Suspendre la rédaction" help="Plus aucun chapitre n'est rédigé ni aucun passage classé ; ce qui est déjà prêt reste servi.">
                         <field name="bq_ai_suspended"/>
                     </setting>
                 </block>
@@ -406,6 +525,8 @@
     <menuitem id="menu_bq_ai_prepare" name="Préparer des chapitres" parent="menu_bq_ai" action="action_bq_ai_prepare" sequence="30"/>
     <menuitem id="menu_bq_ai_reports" name="Signalements" parent="menu_bq_ai" action="action_bq_ai_report" sequence="40"/>
     <menuitem id="menu_bq_ai_generations" name="Rédactions et coût" parent="menu_bq_ai" action="action_bq_ai_generation" sequence="50"/>
+    <menuitem id="menu_bq_ai_tones" name="Ton des passages" parent="menu_bq_ai" action="action_bq_ai_tone" sequence="55"/>
     <menuitem id="menu_bq_ai_requests" name="Demandes des lecteurs" parent="menu_bq_ai" action="action_bq_ai_request" sequence="60"/>
+    <menuitem id="menu_bq_ai_tone_requests" name="Suggestions de ton demandées" parent="menu_bq_ai" action="action_bq_ai_tone_request" sequence="65"/>
     <menuitem id="menu_bq_ai_devices" name="Appareils" parent="menu_bq_ai" action="action_bq_ai_device" sequence="70"/>
 </odoo>

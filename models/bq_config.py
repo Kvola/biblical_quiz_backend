@@ -27,6 +27,10 @@ PARAMS = {
     'ai_daily_global_cap': (40, 0, 5000),   # chapitres demandés par les lecteurs, par jour, tout le serveur
     'ai_ip_daily_cap': (20, 1, 5000),       # par réseau et par jour
     'ai_report_threshold': (3, 1, 100),     # signalements qui retirent une question jamais relue
+    # Ton d'un passage suggéré par IA (models/bq_ai_tone.py) : un appel minuscule, quota à part
+    'ai_tone_daily_quota': (20, 0, 500),    # classements nouveaux par appareil et par jour
+    'ai_tone_ip_daily_cap': (60, 1, 5000),  # par réseau et par jour
+    'ai_tone_global_cap': (1000, 0, 50000), # par jour, tout le serveur
 }
 
 PREFIX = 'biblical_quiz.'
@@ -89,7 +93,7 @@ class ResConfigSettings(models.TransientModel):
         help="Vide : claude-opus-5-5. Un modèle moins cher (claude-haiku-5-5) rédige des questions moins sûres.")
     bq_ai_suspended = fields.Boolean(
         "Suspendre la rédaction", config_parameter=PREFIX + 'ai_suspended',
-        help="Plus aucun chapitre n'est rédigé ; les chapitres déjà prêts restent servis.")
+        help="Plus aucun chapitre n'est rédigé ni aucun passage classé ; ce qui est déjà prêt reste servi.")
     bq_ai_daily_quota = fields.Integer(
         "Chapitres nouveaux par appareil et par jour", config_parameter=PREFIX + 'ai_daily_quota', default=3)
     bq_ai_daily_global_cap = fields.Integer(
@@ -100,6 +104,21 @@ class ResConfigSettings(models.TransientModel):
     bq_ai_report_threshold = fields.Integer(
         "Signalements avant retrait d'office", config_parameter=PREFIX + 'ai_report_threshold', default=3,
         help="Une question jamais relue est retirée quand ce nombre d'appareils différents l'a signalée.")
+
+    # --- Ton d'un passage suggéré par IA (partage d'un verset en image)
+    bq_ai_tone_daily_quota = fields.Integer(
+        "Suggestions de ton nouvelles par appareil et par jour", config_parameter=PREFIX + 'ai_tone_daily_quota',
+        default=20, help="Un passage déjà classé est servi sans rien compter.")
+    bq_ai_tone_ip_daily_cap = fields.Integer(
+        "Suggestions de ton nouvelles par réseau et par jour", config_parameter=PREFIX + 'ai_tone_ip_daily_cap',
+        default=60)
+    bq_ai_tone_global_cap = fields.Integer(
+        "Suggestions de ton nouvelles par jour, tous lecteurs confondus",
+        config_parameter=PREFIX + 'ai_tone_global_cap', default=1000,
+        help="Borne la dépense quotidienne (0 : plus aucun passage nouveau n'est classé).")
+    bq_ai_tone_model = fields.Char(
+        "Modèle (ton d'un passage)", config_parameter=PREFIX + 'ai_tone_model',
+        help="Vide : claude-haiku-5-5, rapide et bon marché, suffisant pour classer un passage.")
 
     @api.model
     def _bq_limits(self):

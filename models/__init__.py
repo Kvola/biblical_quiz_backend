@@ -6,3 +6,4 @@ from . import bq_match
 from . import bq_tournament
 from . import bq_notify
 from . import bq_ai
+from . import bq_ai_tone

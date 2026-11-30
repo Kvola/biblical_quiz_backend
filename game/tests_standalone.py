@@ -311,5 +311,42 @@ class AiBankTest(AiBankChecks, unittest.TestCase):
     pass
 
 
+class AiToneChecks:
+    """Ton d'un passage (game/ai_tone.py) : analyse et normalisation de la référence."""
+
+    def test_tone_refs_normalized(self):
+        from . import ai_tone as T
+        self.assertEqual(T.tone_code('43:3:16-16'), '43:3:16')
+        self.assertEqual(T.tone_code(' 43:3:16-18 '), '43:3:16-18')
+        self.assertEqual(T.tone_code('1:1:31-2:3'), '1:1:31-2:3')
+        self.assertEqual(T.tone_code('1:1:31-1:31'), '1:1:31')
+        self.assertEqual(T.tone_code('19:23:1-6'), '19:23:1-6')
+
+    def test_tone_refs_refused(self):
+        from . import ai_tone as T
+        for bad in (None, 7, '', '43:3', '43:3-4', 'x:1:1', '43:3:16-', '0:1:1', '67:1:1', '43:22:1',
+                    '43:3:37', '43:3:18-16', '43:4:1-3:36', '19:119:1-41', '1:1:1-2:25'):
+            with self.assertRaises(ValueError, msg=bad):
+                T.tone_code(bad)
+        self.assertEqual(T.tone_code('19:119:1-40'), '19:119:1-40')     # 40 versets : la borne
+
+    def test_tone_message_has_both_bibles(self):
+        from . import ai_tone as T
+        msg = T.tone_message('43:3:16')
+        self.assertIn('Passage: John 3:16 (French: Jean 3:16)', msg)
+        self.assertIn('16. Car Dieu a tant aimé le monde', msg)
+        self.assertIn('16. For God so loved the world', msg)
+        cross = T.passage_text('1:1:31-2:2', 'en').split('\n')
+        self.assertEqual([line.split('.')[0] for line in cross], ['1:31', '2:1', '2:2'])
+        self.assertEqual(T.TONE_SCHEMA['properties']['tone']['enum'], list(T.TONES))
+        self.assertEqual([t for t, _l in T.TONE_LABELS], list(T.TONES))
+        for tone in T.TONES:
+            self.assertIn('- %s: ' % tone, T.TONE_PROMPT)
+
+
+class AiToneTest(AiToneChecks, unittest.TestCase):
+    pass
+
+
 if __name__ == '__main__':
     unittest.main()

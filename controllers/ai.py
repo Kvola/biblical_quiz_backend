@@ -3,7 +3,8 @@
 
 Sans compte : l'application s'identifie par son identifiant d'installation
 (anonyme, haché à l'arrivée). Lire la banque est libre ; demander un chapitre
-nouveau consomme le quota gratuit du jour.
+nouveau consomme le quota gratuit du jour. Le ton d'un passage (partage d'un
+verset en image) a son propre quota, plus large : l'appel est minuscule.
 """
 import hashlib
 
@@ -18,6 +19,7 @@ from .common import API, fail, ok, rate_limited
 RL_BANK = (300, 60, 60)        # lectures de la banque par IP (une salle entière sur le même Wi-Fi)
 RL_REQUEST = (30, 600, 600)    # demandes de chapitres par IP, avant même le quota
 RL_REPORT = (30, 600, 600)     # signalements par IP
+RL_TONE = (60, 600, 600)       # suggestions de ton par IP (un passage déjà classé ne coûte rien)
 
 
 def _ip_hash():
@@ -83,4 +85,19 @@ class QuizAiApi(Controller):
             question = env['bq.ai.question'].sudo()._report(device, kw.get('question'), kw.get('reason'),
                                                              kw.get('note'))
             return ok(withdrawn=question.state == 'withdrawn', message=_("Merci : la question sera relue."))
+        return _guard(_do)
+
+    @route(API + '/ai/tone', type='jsonrpc', auth='public', methods=['POST'], csrf=False)
+    def ai_tone(self, **kw):
+        """Ton d'un passage (thème de l'image d'un verset partagé) : du cache, ou classé par Claude."""
+        limited = rate_limited('ai-tone', RL_TONE)
+        if limited:
+            return limited
+        env = request.env
+
+        def _do():
+            Tone = env['bq.ai.tone'].sudo()
+            device = env['bq.ai.device'].sudo()._for_key(kw.get('device'))
+            record, cached = Tone._classify(device, _ip_hash(), kw.get('ref'))
+            return ok(tone=record.tone, cached=cached, quota=Tone._quota_info(device))
         return _guard(_do)

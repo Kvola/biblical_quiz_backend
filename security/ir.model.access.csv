@@ -18,3 +18,5 @@ access_bq_ai_report_manager,bq.ai.report manager,model_bq_ai_report,group_bq_man
 access_bq_ai_request_manager,bq.ai.request manager,model_bq_ai_request,group_bq_manager,1,1,1,1
 access_bq_ai_generation_manager,bq.ai.generation manager,model_bq_ai_generation,group_bq_manager,1,1,1,1
 access_bq_ai_prepare_manager,bq.ai.prepare manager,model_bq_ai_prepare,group_bq_manager,1,1,1,1
+access_bq_ai_tone_manager,bq.ai.tone manager,model_bq_ai_tone,group_bq_manager,1,1,1,1
+access_bq_ai_tone_request_manager,bq.ai.tone.request manager,model_bq_ai_tone_request,group_bq_manager,1,1,1,1

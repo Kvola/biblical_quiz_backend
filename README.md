@@ -85,3 +85,30 @@ Une banque de questions par chapitre, pour le « Quiz sur mes lectures » de l'a
   fait rédiger d'avance un livre, hors quota des lecteurs.
 - Dépendance Python : `anthropic` (déjà requise par les modules Comprendre, Génie en herbe, Carnet Auto).
 
+
+## Ton d'un passage suggéré par IA (19.0.3.2.0)
+
+Pour le partage d'un verset en image : l'application choisit le thème de couleurs d'après le ton du
+passage (hors ligne, par mots-clés) ; *Suggestion par l'IA* demande au serveur de le faire classer par Claude.
+
+- **API** : `POST /quiz-biblique/api/v1/ai/tone` (`jsonrpc`, sans compte), paramètres `device`
+  (identifiant d'installation) et `ref` : `B:C:V`, `B:C:V1-V2` ou `B:C1:V1-C2:V2` (livre 1-66, numérotation
+  Segond). Chaque verset doit exister, le début précéder la fin, 40 versets au plus. La référence est
+  normalisée (`43:3:16-16` → `43:3:16`) avant le cache.
+  Réponse : `{tone, cached, quota: {enabled, daily, remaining, limited}}`, `tone` parmi
+  `peace, love, hope, joy, majesty, strength, warning, wisdom, lament, zeal` ; `quota` décrit les
+  classements NOUVEAUX restants aujourd'hui. Refus : `AI_<MOTIF>` avec `error.details.reason` parmi
+  `bad_device, bad_ref, not_configured, disabled, blocked, quota, network_quota, server_quota, unavailable`
+  (`unavailable` : l'appel à Claude a échoué ou sa réponse n'est pas un ton connu ; rien n'est mis en cache
+  ni compté). Limite par IP : 60 demandes / 10 min.
+- **Cache** (Questions IA → *Ton des passages*) : un passage n'est classé qu'une fois pour tous. Servi
+  sans quota ni appel, même service suspendu ou sans clé. Ouvrir un passage et changer son ton le marque
+  *corrigé à la main* : ce choix est servi tel quel et jamais remplacé. On peut aussi saisir un passage
+  d'avance.
+- **Quota** (Réglages, à part de celui des chapitres) : 20 classements nouveaux par appareil et par jour,
+  60 par réseau, 1000 pour tout le serveur (0 : plus aucun). Journal *Suggestions de ton demandées*
+  (refus de quota compris, sans coût).
+- **Appel** : dans la requête du téléphone (30 s au plus, un seul essai), modèle `claude-haiku-5-5`
+  (réglable), effort `low`, réponse au format JSON imposé ; le texte envoyé est celui des Bibles du serveur
+  (Segond 1910 et King James), jamais un texte venu du téléphone. Coût estimé par passage (non
+  encore mesuré en réel) : de l'ordre de 0,0002 $ ; jetons et coût au journal et sur la fiche du passage.

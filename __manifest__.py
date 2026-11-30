@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': "Quiz Biblique — jeu en ligne, page de téléchargement et guide",
-    'version': '19.0.3.1.0',
+    'version': '19.0.3.2.0',
     'category': 'Productivity',
     'summary': "Serveur du jeu en ligne de l'application Quiz Biblique (matchs à la main, "
                "équipes, tournois) ; page /apps et guide d'utilisation",
@@ -30,6 +30,10 @@ WhatsApp, pseudo unique) :
   relecture indépendante à l'aveugle), servie à tous avec la mention « non relu »
   jusqu'à la relecture dans le back-office. Quota gratuit par appareil et par
   jour, plafond quotidien du serveur, signalement par les lecteurs.
+* **Ton d'un passage suggéré par IA** (``models/bq_ai_tone.py``) : pour le partage
+  d'un verset en image, Claude classe le ton d'un passage (40 versets au plus) une
+  fois pour tous ; un passage déjà classé est servi gratuitement, un classement
+  nouveau consomme un petit quota par appareil et par jour.
 
 Il déclare aussi l'application sur ``/apps`` (socle ``mobile_app_release``)
 et publie son guide (``/apps/quiz-biblique/guide`` et ``.pdf``), produit
