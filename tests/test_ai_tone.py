@@ -169,6 +169,24 @@ class TestAiTone(ToneCase):
         self.assertEqual(self.Log.search([]).mapped('state'), ['failed'] * 4)
         self.assertEqual(self.classify('43:3:16')[0].tone, 'love')               # puis ça marche
 
+    def test_demande_interrompue_rendue_au_quota(self):
+        # Processus arrêté pendant l'appel : la demande reste « en cours ».
+        self.Param.set_param('biblical_quiz.ai_tone_daily_quota', '1')
+        Log = self.Log
+        fresh = Log.create({'device_id': self.dev_a.id, 'ip_hash': 'ip1', 'code': '43:3:16', 'state': 'pending'})
+        self.assertEqual(self.remaining(), 0)                                    # appel en cours : place réservée
+        old = Log.create({'device_id': self.dev_b.id, 'ip_hash': 'ip1', 'code': '43:3:17', 'state': 'pending'})
+        self.env.cr.execute("UPDATE bq_ai_tone_request SET create_date = now() at time zone 'UTC' - interval '6 minutes'"
+                            " WHERE id IN %s", [(fresh.id, old.id)])
+        Log.invalidate_model(['create_date'])
+        self.assertEqual(self.remaining(), 1)                                    # rendue au bout de 5 minutes
+        self.assertEqual(self.classify('43:3:18')[0].tone, 'love')
+        self.assertEqual(self.Tone._cron_expire_stale(), 2)
+        self.assertEqual((fresh | old).mapped('state'), ['failed', 'failed'])
+        self.assertEqual(old.error, "interrompue")
+        self.assertEqual(self.Tone._cron_expire_stale(), 0)
+        self.assertTrue(self.env.ref('biblical_quiz_backend.cron_ai_tone_expire').active)
+
     def test_correction_a_la_main(self):
         record, _cached, _calls = self.classify('43:3:16')
         self.assertFalse(record.overridden)

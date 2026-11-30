@@ -28,6 +28,7 @@ TONE_MODEL = 'claude-haiku-5-5'
 TONE_TIMEOUT = 30.0         # secondes : le téléphone attend la réponse
 TONE_MAX_TOKENS = 4000      # réflexion adaptative comprise ; la réponse tient en un mot
 TONE_EFFORT = 'low'
+STALE_MINUTES = 5           # « pending » plus vieux : processus arrêté pendant l'appel (délai 30 s)
 
 
 class BqAiTone(models.Model):
@@ -93,9 +94,24 @@ class BqAiTone(models.Model):
 
     # ------------------------------------------------------------------ quota
     @api.model
+    def _stale_limit(self):
+        return fields.Datetime.subtract(fields.Datetime.now(), minutes=STALE_MINUTES)
+
+    @api.model
     def _today_count(self, domain):
+        # Une demande « en cours » depuis trop longtemps (processus arrêté pendant l'appel)
+        # ne compte plus : l'appareil ne perd pas une suggestion du jour pour rien.
         return self.env['bq.ai.tone.request'].search_count(domain + [
-            ('day', '=', fields.Date.context_today(self)), ('state', 'in', ('pending', 'done'))])
+            ('day', '=', fields.Date.context_today(self)),
+            '|', ('state', '=', 'done'), '&', ('state', '=', 'pending'), ('create_date', '>=', self._stale_limit())])
+
+    @api.model
+    def _cron_expire_stale(self):
+        """Tâche planifiée : les demandes interrompues passent en échec (journal exact)."""
+        stale = self.env['bq.ai.tone.request'].search(
+            [('state', '=', 'pending'), ('create_date', '<', self._stale_limit())])
+        stale.write({'state': 'failed', 'error': "interrompue"})
+        return len(stale)
 
     @api.model
     def _quota_info(self, device):
